@@ -49,6 +49,22 @@ if grep -rq '"cerosAnalytics":{"enabled":true' "$DIR"; then
 fi
 ok "no enabled Ceros beacon anywhere in the export"
 
+printf '\n\033[1m==> Centring section padding\033[0m\n'
+
+# Ceros authors the recap sections with 320px of left padding against
+# 160px on the right, which leaves the content a constant 80px right of
+# centre on any screen wider than 1280px. Below that it already switches
+# to symmetric values, so only the base rule needs correcting.
+#
+# The value lives in three places and all three have to move: the CML
+# padding="..." attribute (which the runtime hydrates from, and which is
+# the one that actually decides the layout), the --cml-padding shorthand
+# and the --cml-padding-left longhand, in both the HTML and the manifest.
+# centre-sections.py explains why, and why pages with bespoke per-element
+# padding match nothing and are left alone. It is idempotent and fails
+# loudly if anything asymmetric survives.
+"$(cd "$(dirname "$0")" && pwd)/centre-sections.py" "$DIR"
+
 printf '\n\033[1m==> Remaining Ceros references\033[0m\n'
 # These are expected and harmless: the manifests are build artifacts that
 # the pages never fetch (verified by network trace), and the vendored

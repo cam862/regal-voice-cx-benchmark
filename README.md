@@ -165,14 +165,23 @@ The export is not a rebuild — it ships ~2.6MB of Ceros' own SDK
 (`flex-client.js`, `flex-experience-sdk.js`, `flex-ssr.js`), and the experience
 runs on it. Self-hosting changes where it is served from, not what it is.
 
-It also still reports to Ceros. `index.html` contains:
+It **did** also report to Ceros. As exported, `index.html` carried:
 
 ```
 "cerosAnalytics":{"enabled":true,"cerosEndpointUrl":"https://api.ceros.com/a"}
 ```
 
-so every view still calls `api.ceros.com`. Flipping `enabled` to `false` stops that;
-it has deliberately been left as exported so the export matches what Ceros produced.
+and that fired a `GET https://api.ceros.com/a` on every page load — confirmed in the
+network log before the change. `enabled` is now `false` in both `index.html` and
+`page-1.html`, and a reload of the same page with the same scrolling produces no
+request to Ceros at all.
+
+That is the only edit made to the export. The runtime scripts that read this key are
+untouched, and `googleAnalytics` is deliberately left enabled, so Regal's own GA and
+Clarity tracking still work.
+
+If you ever re-export from Ceros, this change will not carry over — the new export
+will arrive with `enabled":true` again. Re-apply it before publishing.
 
 If the goal is to be off Ceros entirely, this experience needs rebuilding the way
 `voice-cx-benchmark.js` was — as our own self-contained bundle.

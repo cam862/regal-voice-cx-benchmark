@@ -50,13 +50,61 @@ and the dashboard will silently not render.
    echo "sha384-$(openssl dgst -sha384 -binary voice-cx-benchmark.js | openssl base64 -A)"
    ```
 
-4. Update both the `@v1` → `@v2` in the URL and the `integrity` value on the
-   Webflow page, then publish.
+4. Update the registered script in Webflow (see below) with the new URL and hash,
+   then publish.
 
 Don't move an existing tag to new bytes. jsDelivr caches tagged files
 aggressively and permanently, so a moved tag can serve the old file to some
 visitors and the new one to others — with one of the two failing the integrity
 check.
+
+## How this is wired into Webflow
+
+Site `regal-voice-tonik` (regal.ai), page **Voice CX Benchmark** (`/voice-cx-benchmark`).
+It is **not** a plain code embed — it is in two pieces:
+
+1. **The page's one HTML embed** holds the mount `<div>` plus a scoped CSS reset
+   (see below). The Ceros embed it replaced is kept in `webflow-backup/` for rollback.
+2. **The script is a registered hosted script**, `VoiceCXBenchmark` (id
+   `voicecxbenchmark`, version `1.0.0`), applied to that page's **footer**. Webflow
+   stores the jsDelivr URL and the SRI hash there and renders the `integrity` and
+   `crossorigin="anonymous"` attributes itself.
+
+So a new bundle version means updating the **registered script**, not editing the
+embed. Bumping only the git tag changes nothing on the site.
+
+Note that `add_page_script` fails with `resource_not_found` on a page that has no
+custom-code block yet; `set_page_scripts` works and is safe when the page has no
+other scripts. Check with `get_page_scripts` first.
+
+### The scoped CSS reset
+
+Webflow's own stylesheets define bare tag rules — `a { font-size: 1rem; line-height: 1 }`,
+`p { line-height: 1.4 }`, `label { font-weight: 700; margin-bottom: 5px }`,
+`h2 { line-height: 1.15 }` — and these were overriding type inside the embed, so the
+dashboard rendered with the wrong line heights, 16px links and bold labels.
+
+The embed carries a reset that neutralises exactly those properties. It is written with
+`:where(#voice-cx-benchmark)` so it stays at *tag-level* specificity: high enough to beat
+Webflow's bare tag rules, low enough that the bundle's own class rules still win.
+**Do not raise its specificity** (e.g. to `#voice-cx-benchmark a`) — that would start
+overriding the bundle's intended sizes instead.
+
+## Known issue: the bundle's CSS is not scoped
+
+The bundle injects 226 CSS rules into the host page and **202 of them are unscoped** —
+`.wrap`, `.eyebrow`, `.lede`, `.tile`, `.controls`, `.search`, `.card`, `.row` and a bare
+`h1` selector, among others. The file's own header comment says "nothing outside the mount
+element is touched", and that is not true today.
+
+On `/voice-cx-benchmark` this currently causes no visible damage: nothing outside the embed
+on that page uses those class names and the page has no `h1` of its own outside the mount.
+But it is latent — adding an `h1`, or any element with a class like `.card` or `.wrap`, to
+that page would have it silently restyled by the dashboard.
+
+The real fix is in the build (`bundle.py`): prefix every selector in the injected CSS with
+`#voice-cx-benchmark`. That would also remove the need for the reset above, since the
+raised specificity would beat Webflow's bare tag rules on its own.
 
 ## Public repo
 

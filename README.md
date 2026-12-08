@@ -135,6 +135,48 @@ The real fix is in the build (`bundle.py`): prefix every selector in the injecte
 `#voice-cx-benchmark`. That would also remove the need for the reset above, since the
 raised specificity would beat Webflow's bare tag rules on its own.
 
+## The blog experience (`blog/`)
+
+`blog/` holds the Ceros flex export of the experience embedded on
+[/how-we-built-the-voice-cx-benchmark](https://www.regal.ai/how-we-built-the-voice-cx-benchmark),
+served from **GitHub Pages** at:
+
+```
+https://cam862.github.io/regal-voice-cx-benchmark/blog/index.html
+```
+
+That page's Webflow embed points at it, replacing
+`https://regal-ai.ceros.site/voice-cx-benchmark`. The original embed is in
+`webflow-backup/ceros-embed-blog-original.html`.
+
+This one could **not** go on jsDelivr. jsDelivr serves `.html` as
+`content-type: text/plain` with `x-content-type-options: nosniff`, so the browser
+renders the export as source rather than as a page. Pages serves it as `text/html`,
+gets every asset MIME type right, and sets no `X-Frame-Options`, so it can be framed.
+
+`.nojekyll` at the repo root stops Pages running the export through Jekyll.
+
+Note `index.html` and `page-1.html` are byte-identical, but `index.html` references
+`page-1.html`, so both are needed. Don't prune the duplicate.
+
+### This is still Ceros' runtime
+
+The export is not a rebuild — it ships ~2.6MB of Ceros' own SDK
+(`flex-client.js`, `flex-experience-sdk.js`, `flex-ssr.js`), and the experience
+runs on it. Self-hosting changes where it is served from, not what it is.
+
+It also still reports to Ceros. `index.html` contains:
+
+```
+"cerosAnalytics":{"enabled":true,"cerosEndpointUrl":"https://api.ceros.com/a"}
+```
+
+so every view still calls `api.ceros.com`. Flipping `enabled` to `false` stops that;
+it has deliberately been left as exported so the export matches what Ceros produced.
+
+If the goal is to be off Ceros entirely, this experience needs rebuilding the way
+`voice-cx-benchmark.js` was — as our own self-contained bundle.
+
 ## Public repo
 
 This repo is public because jsDelivr only serves public repositories. It contains

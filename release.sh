@@ -27,6 +27,7 @@ REPO_OWNER="cam862"
 REPO_NAME="regal-voice-cx-benchmark"
 SITE_ID="62681073f41406383ce4edc7"
 SCRIPT_ID="voicecxbenchmark"
+PAGE_ID="6aa9b45cc4862d045a99b2de"
 STAGING_URL="https://regal-voice-tonik.webflow.io/voice-cx-benchmark"
 
 say()  { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
@@ -137,30 +138,48 @@ if [ -z "${WEBFLOW_API_TOKEN:-}" ]; then
       integrity: $HASH
       version:   $SEMVER
 
+    Register that as a NEW version (POST .../registered_scripts/hosted), then
+    point page $PAGE_ID at version $SEMVER - registering alone does not move it.
+
     Then publish to staging and check $STAGING_URL
 EOF
   exit 0
 fi
 
-RESP=$(curl -s -w '\n%{http_code}' -X PATCH \
-  "https://api.webflow.com/v2/sites/${SITE_ID}/registered_scripts/hosted/${SCRIPT_ID}" \
+# Register the new version rather than PATCHing the existing script. PATCH on
+# .../registered_scripts/hosted/<id> answers 404 "registered script cannot be
+# found" even for an id that GET returns happily; POSTing the same displayName
+# adds a version under the same script id, which is the path that works.
+RESP=$(curl -s -w '\n%{http_code}' -X POST \
+  "https://api.webflow.com/v2/sites/${SITE_ID}/registered_scripts/hosted" \
   -H "Authorization: Bearer ${WEBFLOW_API_TOKEN}" \
   -H "Content-Type: application/json" \
   -d "{\"hostedLocation\":\"${CDN_URL}\",\"integrityHash\":\"${HASH}\",\"version\":\"${SEMVER}\",\"displayName\":\"VoiceCXBenchmark\"}")
 BODY=$(printf '%s' "$RESP" | sed '$d'); CODE=$(printf '%s' "$RESP" | tail -n1)
 
-if [ "$CODE" != "200" ]; then
-  printf '    Webflow returned HTTP %s:\n    %s\n' "$CODE" "$BODY"
-  die "Could not update the registered script. The CDN has $VERSION; Webflow still points at the old one, so the live page is unchanged and safe."
-fi
-ok "registered script updated"
+case "$CODE" in
+  200|201) ok "registered script version $SEMVER created" ;;
+  *) printf '    Webflow returned HTTP %s:\n    %s\n' "$CODE" "$BODY"
+     die "Could not register $SEMVER. The CDN has $VERSION; Webflow still points at the old one, so the live page is unchanged and safe." ;;
+esac
 
-# Trust the readback, not the write: confirm Webflow stored our hash.
-STORED=$(curl -s "https://api.webflow.com/v2/sites/${SITE_ID}/registered_scripts" \
+# Registering a version does NOT move the page onto it: the page pins a version
+# number, so without this step the new bundle is registered and never served.
+RESP=$(curl -s -w '\n%{http_code}' -X PUT \
+  "https://api.webflow.com/v2/pages/${PAGE_ID}/custom_code" \
   -H "Authorization: Bearer ${WEBFLOW_API_TOKEN}" \
-  | grep -o "\"integrityHash\":\"[^\"]*\"" | head -1 | cut -d'"' -f4 || true)
-[ "$STORED" = "$HASH" ] || die "Webflow stored a different hash ($STORED). Fix before publishing."
-ok "Webflow has the matching hash"
+  -H "Content-Type: application/json" \
+  -d "{\"scripts\":[{\"id\":\"${SCRIPT_ID}\",\"location\":\"footer\",\"version\":\"${SEMVER}\"}]}")
+BODY=$(printf '%s' "$RESP" | sed '$d'); CODE=$(printf '%s' "$RESP" | tail -n1)
+[ "$CODE" = "200" ] || { printf '    Webflow returned HTTP %s:\n    %s\n' "$CODE" "$BODY"; die "Could not point the page at $SEMVER."; }
+ok "page now references $SEMVER"
+
+# Trust the readback, not the write.
+READ=$(curl -s "https://api.webflow.com/v2/pages/${PAGE_ID}/custom_code" \
+  -H "Authorization: Bearer ${WEBFLOW_API_TOKEN}" || true)
+printf '%s' "$READ" | grep -q "\"version\":\"${SEMVER}\"" \
+  || die "The page does not report version $SEMVER after the write. Fix before publishing."
+ok "page readback confirms $SEMVER"
 
 # --- 6. staging ---------------------------------------------------------------
 say "Publishing to staging"

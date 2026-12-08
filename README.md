@@ -21,8 +21,8 @@ Then load the bundle after it. Use a version tag, never `@main`: jsDelivr caches
 
 ```html
 <script
-  src="https://cdn.jsdelivr.net/gh/cam862/regal-voice-cx-benchmark@v1/voice-cx-benchmark.js"
-  integrity="sha384-GzxjQ/aUsmWsQ50bmONXLesNmut1WTZEeabpSx0+7dndpUE6FHFQ+1g9AIJawddU"
+  src="https://cdn.jsdelivr.net/gh/cam862/regal-voice-cx-benchmark@v2/voice-cx-benchmark.js"
+  integrity="sha384-t21KcAWVg5Vir50sPoVcYeyoFdKZUY25pjpwYjo6RqYjn/VeZWsx2wI/qOohoPBF"
   crossorigin="anonymous"
   defer></script>
 ```
@@ -102,9 +102,49 @@ It is **not** a plain code embed — it is in two pieces:
 So a new bundle version means updating the **registered script**, not editing the
 embed. Bumping only the git tag changes nothing on the site.
 
-Note that `add_page_script` fails with `resource_not_found` on a page that has no
-custom-code block yet; `set_page_scripts` works and is safe when the page has no
-other scripts. Check with `get_page_scripts` first.
+### Webflow custom-code API quirks
+
+Three things cost time here, so they are written down:
+
+1. `add_page_script` fails with `resource_not_found` on a page that has **no**
+   custom-code block yet. `set_page_scripts` works and is safe when the page has
+   no other scripts. Check with `get_page_scripts` first. Once the page has a
+   script, `add_page_script` works normally and updates it in place.
+2. **`update_registered_script` (PATCH `.../registered_scripts/hosted/<id>`)
+   answers 404 "The registered script cannot be found"** for an id that `GET`
+   returns happily. To ship a new version, **register it** instead: POST to
+   `.../registered_scripts/hosted` with the same `displayName`. Webflow derives
+   the script id from the display name, so the new version lands under the same
+   id (`voicecxbenchmark`) rather than creating a second script.
+3. **Registering a version does not move the page onto it.** The page pins an
+   exact version number, so a release that only registers 2.0.0 leaves the page
+   loading 1.0.0 and nothing visibly changes. Bump the page reference too, then
+   read it back.
+
+`release.sh` does 2 and 3 in that order and verifies the readback.
+
+### Typography
+
+Headlines are **Gibson Bold, ALL CAPS**, the brand headline face. The bundle does
+not ship or embed the font: regal.ai loads it site-wide from Adobe Fonts (Typekit
+kit `zao3tjl`, CSS family `canada-type-gibson`, weights up to 700), so the page
+already has it and the bundle just names it. Inter is the fallback for any host
+page without that kit.
+
+That is a change of fact, not of taste. The bundle used to carry a comment saying
+Gibson was "never web-licensed or self-hosted" — true of a local desktop font, but
+the site has served it through Adobe Fonts all along.
+
+Base64-embedding the `.woff` into the bundle was the other option and was rejected
+on purpose: this repo is public and served over a public CDN, so that would
+redistribute a licensed commercial font to anyone. Typekit serves it under Regal's
+own licence instead.
+
+Everything else is **Inter**. The bundle previously set labels, table headers,
+ranks and stats in IBM Plex Mono; mono faces are off-brand for labels and stats,
+so those moved to Inter with `font-variant-numeric: tabular-nums` where figures
+need to line up. Letter spacing is 0 everywhere. The Google Fonts request no
+longer asks for Poppins or IBM Plex Mono.
 
 ### The scoped CSS reset
 
@@ -134,6 +174,18 @@ that page would have it silently restyled by the dashboard.
 The real fix is in the build (`bundle.py`): prefix every selector in the injected CSS with
 `#voice-cx-benchmark`. That would also remove the need for the reset above, since the
 raised specificity would beat Webflow's bare tag rules on its own.
+
+## Still living in the Webflow embed
+
+One dashboard style is still patched in at the embed rather than in the bundle:
+
+```css
+#voice-cx-benchmark .sechead:not(:first-child) { margin-top: 38px; }
+```
+
+It gives sections 03 and 04 the same 52px of air as 02 (the container is a flex
+column with `gap:14px`, and flex gaps add while margins never collapse, so 14 + 38
+= 52). It belongs in the bundle's own CSS; it did not make it into v2.
 
 ## The blog experience (`blog/`)
 

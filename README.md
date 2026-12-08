@@ -21,8 +21,8 @@ Then load the bundle after it. Use a version tag, never `@main`: jsDelivr caches
 
 ```html
 <script
-  src="https://cdn.jsdelivr.net/gh/cam862/regal-voice-cx-benchmark@v2/voice-cx-benchmark.js"
-  integrity="sha384-t21KcAWVg5Vir50sPoVcYeyoFdKZUY25pjpwYjo6RqYjn/VeZWsx2wI/qOohoPBF"
+  src="https://cdn.jsdelivr.net/gh/cam862/regal-voice-cx-benchmark@v3/voice-cx-benchmark.js"
+  integrity="sha384-gCOf0yZI4YVnd3EIZilc+QVDhM+6qMqFutesi0QmNVla1j306rMJvdf5QL1DrWPA"
   crossorigin="anonymous"
   defer></script>
 ```
@@ -139,6 +139,40 @@ Base64-embedding the `.woff` into the bundle was the other option and was reject
 on purpose: this repo is public and served over a public CDN, so that would
 redistribute a licensed commercial font to anyone. Typekit serves it under Regal's
 own licence instead.
+
+### Provider marks
+
+Each leaderboard row carries its provider's logo in white, in place of the colour
+dot that used to sit there. The marks come from
+[`@lobehub/icons-static-svg`](https://www.npmjs.com/package/@lobehub/icons-static-svg)
+(MIT), a set built for AI model brands: single monochrome paths on a 24px viewBox,
+`fill: currentColor`, so `.plogo` colours them all in one place. They are inlined,
+not fetched, so the bundle stays self-contained. Six marks add ~5KB.
+
+`PROV` has four groups, but **"Open Source" is three different makers**, so the
+mark is keyed off the model name, not the provider:
+
+| Rows | Mark |
+|---|---|
+| `openai` | `openai` |
+| `gemini` | `gemini` |
+| `anthropic` | `anthropic` |
+| `DeepSeek *` | `deepseek` |
+| `GLM *` | `zai` (Z.ai, formerly Zhipu, who make GLM) |
+| `Kimi *` | `kimi` |
+
+`logoKey()` does that matching and `logoHtml()` renders it; the legend under the
+table is built from the same map at runtime, so the SVGs appear once in the file.
+Any row that matched nothing would get an empty, correctly sized slot rather than
+a broken layout — at v3 every one of the 45 models matches.
+
+Two marks were rejected on legibility, checked by rendering them at 14/16/18/20px:
+`chatglm` and `zhipu` both turn to mush below about 28px, which is well above the
+16px these sit at. `zai` is a clean single letterform and reads at 14px.
+
+`MODELCOLOR` (a per-model palette) and the `--p-*` provider colours are now unused.
+They are kept rather than deleted: they are generated data (`genpal.py`) and the
+obvious thing to restore if the swatches ever come back.
 
 Everything else is **Inter**. The bundle previously set labels, table headers,
 ranks and stats in IBM Plex Mono; mono faces are off-brand for labels and stats,

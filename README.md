@@ -32,6 +32,35 @@ already finished parsing, so `defer` is safe.
 
 ## Releasing a new version
 
+Use `./release.sh`:
+
+```
+./release.sh v2 /path/to/freshly/built/voice-cx-benchmark.js
+```
+
+It validates the new bundle (parses, mentions the mount id, isn't truncated),
+commits and pushes it, tags it, waits for jsDelivr and checks the served bytes
+hash to the expected value, points Webflow's registered script at the new tag,
+and publishes to **staging only**. Production is never touched.
+
+It refuses to move a tag that already exists, locally or on the remote. If
+anything fails it stops before touching Webflow, so the live page keeps working.
+
+The Webflow steps need an API token with custom-code write access, created at
+Site settings → Apps & integrations → API access. Keep it out of this repo:
+
+```
+export WEBFLOW_API_TOKEN=$(security find-generic-password -s webflow-api -w)
+```
+
+Without the token the script still does everything up to and including the
+jsDelivr check, then prints the URL, hash and version to apply by hand.
+
+The rest of this section is what the script automates, for reference or if you
+need to do it manually.
+
+### Doing it by hand
+
 The integrity hash is tied to the exact bytes of the file. Any change to the data
 or the dashboard means a new tag **and** a new hash, and Webflow has to be updated
 with both — a stale `integrity` value will cause the browser to refuse the script

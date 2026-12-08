@@ -21,8 +21,8 @@ Then load the bundle after it. Use a version tag, never `@main`: jsDelivr caches
 
 ```html
 <script
-  src="https://cdn.jsdelivr.net/gh/cam862/regal-voice-cx-benchmark@v3/voice-cx-benchmark.js"
-  integrity="sha384-gCOf0yZI4YVnd3EIZilc+QVDhM+6qMqFutesi0QmNVla1j306rMJvdf5QL1DrWPA"
+  src="https://cdn.jsdelivr.net/gh/cam862/regal-voice-cx-benchmark@v4/voice-cx-benchmark.js"
+  integrity="sha384-mwkXylvXixALhJVUvK5VCPZtps8YcyqjFzi82rfPZ5mBAr8GqcAeUcuXr2Xv0lUq"
   crossorigin="anonymous"
   defer></script>
 ```
@@ -164,7 +164,7 @@ mark is keyed off the model name, not the provider:
 `logoKey()` does that matching and `logoHtml()` renders it; the legend under the
 table is built from the same map at runtime, so the SVGs appear once in the file.
 Any row that matched nothing would get an empty, correctly sized slot rather than
-a broken layout — at v3 every one of the 45 models matches.
+a broken layout — at v4 every one of the 45 models matches.
 
 Two marks were rejected on legibility, checked by rendering them at 14/16/18/20px:
 `chatglm` and `zhipu` both turn to mush below about 28px, which is well above the
